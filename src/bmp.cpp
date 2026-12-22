@@ -14,6 +14,13 @@ uint32_t readNumber(const unsigned char* bytes, int count) {
     return number;
 }
 
+void writeNumber(unsigned char* bytes, int count, uint32_t number) {
+    for (int i = 0; i < count; i++) {
+        bytes[i] = number & 255;
+        number >>= 8;
+    }
+}
+
 int BMPImage::getWidth() const {
     return width;
 }
@@ -80,7 +87,12 @@ void BMPImage::load(const std::string& filename) {
     int newHeight = bmpHeight;
 
     uint64_t rowBytes = uint64_t(newWidth) * 3;
-    int padding = (4 - rowBytes % 4) % 4;
+
+    int padding = 0;
+
+    while ((rowBytes + padding) % 4 != 0) {
+        padding++;
+    }
 
     file.seekg(0, std::ios::end);
     std::streamoff fileSize = file.tellg();
@@ -128,4 +140,80 @@ void BMPImage::load(const std::string& filename) {
     width = newWidth;
     height = newHeight;
     pixels.swap(newPixels);
+}
+
+void BMPImage::save(const std::string& filename) const {
+    if (width <= 0 || height <= 0 || pixels.empty()) {
+        throw std::runtime_error("Empty image");
+    }
+
+    uint64_t rowBytes = uint64_t(width) * 3;
+
+    int padding = 0;
+
+    while ((rowBytes + padding) % 4 != 0) {
+        padding++;
+    }
+
+    uint64_t dataSize = (rowBytes + padding) * height;
+    uint64_t fileSize = 54 + dataSize;
+
+    if (fileSize > std::numeric_limits<uint32_t>::max()) {
+        throw std::runtime_error("File is too large");
+    }
+
+    unsigned char header[54] = {};
+
+    header[0] = 'B';
+    header[1] = 'M';
+
+    writeNumber(header + 2, 4, fileSize);
+    writeNumber(header + 10, 4, 54);
+    writeNumber(header + 14, 4, 40);
+    writeNumber(header + 18, 4, width);
+    writeNumber(header + 22, 4, height);
+    writeNumber(header + 26, 2, 1);
+    writeNumber(header + 28, 2, 24);
+    writeNumber(header + 30, 4, 0);
+    writeNumber(header + 34, 4, dataSize);
+
+    std::ofstream file(filename, std::ios::binary);
+
+    if (!file) {
+        throw std::runtime_error("Cannot open file");
+    }
+
+    file.write(reinterpret_cast<char*>(header), 54);
+
+    if (!file) {
+        throw std::runtime_error("Cannot write header");
+    }
+
+    char paddingBytes[3] = {};
+
+    for (int y = height - 1; y >= 0; y--) {
+        for (int x = 0; x < width; x++) {
+            const Pixel& pixel = getPixel(x, y);
+
+            unsigned char color[3] = {
+                pixel.blue,
+                pixel.green,
+                pixel.red
+            };
+
+            file.write(reinterpret_cast<char*>(color), 3);
+        }
+
+        file.write(paddingBytes, padding);
+
+        if (!file) {
+            throw std::runtime_error("Cannot write pixels");
+        }
+    }
+
+    file.close();
+
+    if (!file) {
+        throw std::runtime_error("Cannot close file");
+    }
 }
