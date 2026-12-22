@@ -86,6 +86,14 @@ ctest --output-on-failure
 - [Водяной знак](examples/watermark.bmp)
 - [Ожидаемый результат](examples/expected.bmp)
 
+## Демонстрация работы
+
+Пример наложения водяного знака на изображение размером 801×451 пиксель.
+
+- [Исходное изображение](examples/demo/demo-original.bmp)
+- [Водяной знак](examples/demo/demo-watermark.bmp)
+- [Результат наложения](examples/demo/result.bmp)
+
 ## Участники
 
 - Артём Дедков
